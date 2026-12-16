@@ -387,7 +387,6 @@ compile_commands.json
 /SexyAppFramework/reanim/
 /SexyAppFramework/particles/
 /SexyAppFramework/sounds/
-/SexyAppFramework/ogg/
 /SexyAppFramework/properties/
 # Build output directories
 /SexyAppFramework/Debug/
@@ -425,6 +424,7 @@ _screenshots/
 *.exp
 *.ico
 *.cur
+!Cursor13.cur
 *.png
 *.gif
 *.jpg
