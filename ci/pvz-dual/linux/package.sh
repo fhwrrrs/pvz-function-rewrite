@@ -12,7 +12,7 @@ reviewed=$(tr -d '\r\n' < ci/pvz-dual/upstream-tree.sha256)
 [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || { echo 'This job packages native Linux x86-64 only.' >&2; exit 1; }
 patch="$repo/ci/pvz-dual/linux/pvz-linux.patch"
 read -r patch_hash _ < <(sha256sum "$patch")
-[[ $patch_hash == 'e7ed3549f895f1ab7ec231c066f94d80d19c1a2ef77c2eec840703579531ffeb' ]] || {
+[[ $patch_hash == '0166defe09bb8ae0bd09fbd6355401a42f9eb46b4d2a085da93667a0a69c21b8' ]] || {
   echo 'Linux patch checksum does not match the reviewed port.' >&2; exit 1;
 }
 archive="$out/pvz-linux-x86_64-$revision.tar.gz"

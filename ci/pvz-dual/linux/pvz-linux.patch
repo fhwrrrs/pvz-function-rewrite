@@ -1388,20 +1388,23 @@ diff --git a/Lawn/System/SaveGame.cpp b/Lawn/System/SaveGame.cpp
 index 9c7979c..5b94009 100644
 --- a/Lawn/System/SaveGame.cpp
 +++ b/Lawn/System/SaveGame.cpp
-@@ -15,7 +15,13 @@
- #include "../../Sexy.TodLib/TodParticle.h"
- #include "../../Sexy.TodLib/EffectSystem.h"
+@@ -17,9 +17,16 @@
  
+ static const unsigned int SAVE_FILE_MAGIC_NUMBER = 0xFEEDDEAD;
+ static const unsigned int SAVE_FILE_VERSION = 2U;
 +// In-level snapshots contain native structs. Never interpret a 32-bit
 +// Windows snapshot as a 64-bit Linux image. Profile files are separate.
 +#if defined(__linux__) && INTPTR_MAX == INT64_MAX
 +static const char* FILE_COMPILE_TIME_STRING = "linux-lp64:1";
++static const unsigned int SAVE_FILE_DATE = crc32(0, (Bytef*)FILE_COMPILE_TIME_STRING, strlen(FILE_COMPILE_TIME_STRING));  //[0x6AA7EC]
 +#else
- static const char* FILE_COMPILE_TIME_STRING = "Feb 16 200923:03:38";
+ // Build-date stamp found in the save header of the original 1.0.0.1051 game (verified against original game1_*.dat files).
+ // The decompiled crc32("Feb 16 200923:03:38") gave 0x5B8C8F8A, which made original in-level saves fail the header check.
+ static const unsigned int SAVE_FILE_DATE = 0xB7EFF6A8U;  //[0x6AA7EC]
 +#endif
- static const unsigned int SAVE_FILE_MAGIC_NUMBER = 0xFEEDDEAD;
- static const unsigned int SAVE_FILE_VERSION = 2U;
- static unsigned int SAVE_FILE_DATE = crc32(0, (Bytef*)FILE_COMPILE_TIME_STRING, strlen(FILE_COMPILE_TIME_STRING));  //[0x6AA7EC]
+ 
+ //0x4813D0
+ void SaveGameContext::SyncBytes(void* theDest, int theReadSize)
 @@ -26,7 +32,7 @@ void SaveGameContext::SyncBytes(void* theDest, int theReadSize)
  	int aReadSize = theReadSize;
  	if (mReading)
