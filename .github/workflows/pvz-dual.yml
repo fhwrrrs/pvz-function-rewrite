@@ -8,6 +8,11 @@ on:
     paths:
       - '.github/workflows/pvz-dual.yml'
       - 'ci/pvz-dual/**'
+      - 'PlantsVsZombies.sln'
+      - 'SexyAppFramework/**.vcxproj'
+      - 'LawnApp.cpp'
+      - 'Lawn/System/Music.cpp'
+      - 'Sexy.TodLib/Definition.cpp'
   workflow_dispatch:
 
 permissions:
@@ -15,7 +20,7 @@ permissions:
 
 jobs:
   windows:
-    name: Original Windows x86 (VS 2022)
+    name: Windows Release x86 (VS 2022)
     runs-on: windows-2022
     timeout-minutes: 25
     env:
@@ -26,9 +31,16 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
-      - name: Build with the original project and package its Win32 executable
+      - name: Build and package the optimized Win32 Release application
         shell: pwsh
         run: ./ci/pvz-dual/windows/package.ps1 -OutputDir (Join-Path $env:RUNNER_TEMP 'pvz-windows-artifacts')
+      - name: Verify Release package and smoke-test startup without assets
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'pvz-windows-artifacts/pvz-windows-x86-${{ github.sha }}.zip'
+          python ci/pvz-dual/verify-packages.py --windows $zip
+          if ($LASTEXITCODE -ne 0) { throw 'Windows package verification failed.' }
+          ./ci/pvz-dual/windows/smoke-package.ps1 -Archive $zip
       - name: Store the Windows ZIP in this workflow run
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -57,6 +69,9 @@ jobs:
       - name: Build from a separate patched source tree
         shell: bash
         run: bash ci/pvz-dual/linux/package.sh "$RUNNER_TEMP/pvz-linux-artifacts"
+      - name: Verify the Linux package
+        shell: bash
+        run: python3 ci/pvz-dual/verify-packages.py --linux "$RUNNER_TEMP/pvz-linux-artifacts/pvz-linux-x86_64-${{ github.sha }}.tar.gz"
       - name: Store the Linux tarball in this workflow run
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -1591,7 +1591,7 @@ void LawnApp::UpdateFrames()
 		mBoard->ResetFPSStats();
 	}
 
-#ifdef _DEBUG
+#if defined(_DEBUG) || defined(PVZ_WINDOWS_RELEASE_COMPAT)
 	UpdatePlayTimeStats();
 #endif
 

@@ -28,12 +28,33 @@ if ($LASTEXITCODE -ne 0 -or -not $msbuild -or -not (Test-Path -LiteralPath $msbu
     throw 'VS 2022 MSBuild and the v143 x86/x64 C++ toolset are required.'
 }
 
-# Upstream README's exact Debug/x86 build. The solution maps x86 to Win32.
-# Do not change the solution/project, inject platform flags or apply Linux patches here.
-& $msbuild 'PlantsVsZombies.sln' '/p:Configuration=Debug' '/p:Platform=x86'
-if ($LASTEXITCODE -ne 0) { throw "Original MSBuild failed with exit code $LASTEXITCODE." }
-$exe = Join-Path $repo 'SexyAppFramework\DebugVS2005\LawnProject.exe'
-if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Original build output not found: $exe" }
+# Use the actual optimized release application, never the Debug output.
+# The solution maps x86 to Win32. Rebuild also removes stale Release output.
+& $msbuild 'PlantsVsZombies.sln' '/t:Rebuild' '/p:Configuration=Release' '/p:Platform=x86'
+if ($LASTEXITCODE -ne 0) { throw "Windows Release MSBuild failed with exit code $LASTEXITCODE." }
+$releaseDir = Join-Path $repo 'SexyAppFramework\ReleaseVS2005'
+$exe = Join-Path $releaseDir 'LawnProject.exe'
+if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Release application not found: $exe" }
+
+# Attest compiler flags from the actual translation unit for the Release-only contract.
+$commandLogs = @(Get-ChildItem -LiteralPath $releaseDir -Recurse -File -Filter 'CL.command.1.tlog')
+$flags = $null
+foreach ($commandLog in $commandLogs) {
+    $commands = @(Get-Content -LiteralPath $commandLog.FullName)
+    for ($i = 0; $i -lt ($commands.Count - 1); ++$i) {
+        if ($commands[$i].StartsWith('^') -and $commands[$i] -match '(?i)release-contract\.cpp') {
+            $flags = $commands[$i + 1]
+            break
+        }
+    }
+    if ($flags) { break }
+}
+if (-not $flags -or $flags -notmatch '(?:^|\s)/O2(?:\s|$)' -or
+    $flags -notmatch '(?:^|\s)/MT(?:\s|$)' -or
+    $flags -match '(?:^|\s)/(?:Od|MTd|MDd)(?:\s|$)') {
+    throw 'The Release contract must compile with /O2 and /MT (no debug runtime or disabled optimization).'
+}
+Write-Host 'Verified Release compile switches /O2 /MT (contract compiled as x86/NDEBUG without _DEBUG).'
 $stream = [System.IO.File]::OpenRead($exe)
 $pe = [System.IO.BinaryReader]::new($stream)
 try {
@@ -70,7 +91,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Cannot read source tree identity.' }
     "source_tree=$tree"
     "reviewed_source_sha256=$reviewed"
     "platform=windows-x86"
-    "build=msbuild PlantsVsZombies.sln /p:Configuration=Debug /p:Platform=x86"
+    "configuration=Release"
+    "optimization=/O2"
+    "runtime_library=/MT"
+    "build=msbuild PlantsVsZombies.sln /p:Configuration=Release /p:Platform=x86"
     "executable_sha256=$($hash.ToLowerInvariant())"
 ) | Set-Content -LiteralPath (Join-Path $stage 'BUILDINFO.txt') -Encoding utf8
 $files = @(Get-ChildItem -LiteralPath $stage -File | ForEach-Object FullName)
