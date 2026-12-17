@@ -12,13 +12,14 @@ This fork contains fixes corrected against Plants vs. Zombies 1.0.0.1051. See [�
 ### 编译
 
 - 环境：Visual Studio 的 MSBuild（Win32/x86 工具集 + Windows SDK）。已在 VS Build Tools（MSVC）下实测通过。
-- 命令：
+- 发行用优化构建（`Release|x86`，`/O2`、`/MT`；无 `_DEBUG`）：
 
 ```
-msbuild PlantsVsZombies.sln /p:Configuration=Debug /p:Platform=x86
+msbuild PlantsVsZombies.sln /p:Configuration=Release /p:Platform=x86
 ```
 
-- 产物：`SexyAppFramework\DebugVS2005\LawnProject.exe`
+- Release 产物：`SexyAppFramework\ReleaseVS2005\LawnProject.exe`。
+- 原开发配置 `Debug|x86` 不变，仍输出 `SexyAppFramework\DebugVS2005\LawnProject.exe`；不要把 Debug 包当成 Release 程序发布。
 - 克隆后可直接编译，**不需要** `main.pak`，也不需要任何游戏素材或额外的 `.lib`。
 
 ### 运行
@@ -27,4 +28,4 @@ msbuild PlantsVsZombies.sln /p:Configuration=Debug /p:Platform=x86
 
 ### Build (English)
 
-Source-only repository. Game assets (`main.pak`, `images/`, `sounds/`, ...) and runtime DLLs are NOT included. Build with `msbuild PlantsVsZombies.sln /p:Configuration=Debug /p:Platform=x86` (Win32). `main.pak` is not required to compile; it is only needed at runtime.
+Source-only repository. Game assets (`main.pak`, `images/`, `sounds/`, ...) and runtime DLLs are NOT included. Build the optimized Windows executable with `msbuild PlantsVsZombies.sln /p:Configuration=Release /p:Platform=x86` (Win32); Debug remains available for development. `main.pak` is not required to compile; it is only needed at runtime.

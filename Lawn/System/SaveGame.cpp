@@ -1,3 +1,11 @@
+#if defined(_WIN32) && !defined(_WIN64) && !defined(__linux__) && (defined(_M_IX86) || defined(__i386__))
+#define PVZ_WIN32_SNAPSHOT_COMPAT
+#include "SaveGameWin32Compat.h"
+class SaveGameContext;
+class Challenge;
+static void SyncWin32Challenge(SaveGameContext& context, Challenge* challenge);
+#endif
+
 #include "Music.h"
 #include "SaveGame.h"
 #include "../Board.h"
@@ -405,7 +413,13 @@ void SyncBoard(SaveGameContext& theContext, Board* theBoard)
 	theContext.SyncBytes(theBoard->mCursorPreview, sizeof(CursorPreview));
 	theContext.SyncBytes(theBoard->mAdvice, sizeof(MessageWidget));
 	theContext.SyncBytes(theBoard->mSeedBank, sizeof(SeedBank));
+#ifdef PVZ_WIN32_SNAPSHOT_COMPAT
+	SyncWin32Challenge(theContext, theBoard->mChallenge);
+	if (theContext.mFailed)
+		return;
+#else
 	theContext.SyncBytes(theBoard->mChallenge, sizeof(Challenge));
+#endif
 	theContext.SyncBytes(theBoard->mApp->mMusic, sizeof(Music));
 	
 	if (theContext.mReading)
@@ -496,6 +510,53 @@ void FixBoardAfterLoad(Board* theBoard)
 	theBoard->mApp->mMusic->mMusicInterface = theBoard->mApp->mMusicInterface;
 }
 
+#ifdef PVZ_WIN32_SNAPSHOT_COMPAT
+static void SyncWin32Challenge(SaveGameContext& context, Challenge* challenge)
+{
+	using namespace PvzWin32Save;
+	static_assert(sizeof(void*) == 4 && sizeof(Challenge) == kWideChallengeSize,
+		"Win32 v2 snapshot requires the reviewed x86 Challenge layout");
+	static_assert(offsetof(Challenge, mBeghouledMouseCapture) == kMouseCapture &&
+		offsetof(Challenge, mBeghouledMouseDownX) == kMousePosition &&
+		offsetof(Challenge, mBeghouledEated) == kFirstFlag &&
+		sizeof(challenge->mBeghouledEated) == kEatenFlags * sizeof(std::int32_t) &&
+		offsetof(Challenge, mBeghouledPurcasedUpgrade) == kFirstFlag + kEatenFlags * sizeof(std::int32_t) &&
+		sizeof(challenge->mBeghouledPurcasedUpgrade) == kUpgradeFlags * sizeof(std::int32_t) &&
+		offsetof(Challenge, mBeghouledMatchesThisMove) == kWideTail &&
+		offsetof(Challenge, mShowBowlingLine) == kWideBowlingLine &&
+		sizeof(challenge->mShowBowlingLine) == sizeof(std::int32_t), "Unexpected Challenge fields");
+	if (context.mFailed)
+		return;
+
+	WideBytes state;
+	std::memcpy(state.data(), challenge, state.size());
+	if (context.mReading)
+	{
+		unsigned int size = 0;
+		context.SyncUint(size);
+		if (context.mFailed || !IsChallengeSize(size) || context.ByteLeftToRead() < static_cast<int>(size))
+		{
+			context.mFailed = true;
+			return;
+		}
+
+		WideBytes file;
+		context.mBuffer.ReadBytes(file.data(), static_cast<int>(size));
+		if (!DecodeChallenge(file.data(), size, state))
+		{
+			context.mFailed = true;
+			return;
+		}
+		std::memcpy(challenge, state.data(), state.size());
+	}
+	else
+	{
+		OriginalBytes file = EncodeOriginalChallenge(state);
+		context.SyncBytes(file.data(), static_cast<int>(file.size()));
+	}
+}
+#endif
+
 //0x481FE0
 bool LawnLoadGame(Board* theBoard, const std::string& theFilePath)
 {
@@ -509,7 +570,13 @@ bool LawnLoadGame(Board* theBoard, const std::string& theFilePath)
 
 	SaveFileHeader aHeader;
 	aContext.SyncBytes(&aHeader, sizeof(aHeader));
+#ifdef PVZ_WIN32_SNAPSHOT_COMPAT
+	if (aContext.mFailed || aHeader.mMagicNumber != SAVE_FILE_MAGIC_NUMBER ||
+		aHeader.mBuildVersion != SAVE_FILE_VERSION ||
+		!PvzWin32Save::IsCompatibleDate(aHeader.mBuildDate, SAVE_FILE_DATE))
+#else
 	if (aHeader.mMagicNumber != SAVE_FILE_MAGIC_NUMBER || aHeader.mBuildVersion != SAVE_FILE_VERSION || aHeader.mBuildDate != SAVE_FILE_DATE)
+#endif
 	{
 		return false;
 	}

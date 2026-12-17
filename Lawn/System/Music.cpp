@@ -193,6 +193,10 @@ void Music::MusicInit()
 	mApp->mCompletedLoadingThreadTasks += /*原版*/3500;///*内测版*/800;
 	if (mApp->mCompletedLoadingThreadTasks != aNumLoadingTasks)
 		TodTrace("Didn't calculate loading task count correctly!!!!");
+#elif defined(PVZ_WINDOWS_RELEASE_COMPAT)
+	// Credits use this exact file ID; the old deferred loader is not called.
+	LoadSong(MusicFile::MUSIC_FILE_CREDITS_ZOMBIES_ON_YOUR_LAWN, "sounds\\ZombiesOnYourLawn.ogg");
+	mApp->mCompletedLoadingThreadTasks += 3500;
 #endif
 }
 
@@ -761,6 +765,10 @@ void Music::GameMusicPause(bool thePause)
 
 int Music::GetNumLoadingTasks()
 {
+#ifdef PVZ_WINDOWS_RELEASE_COMPAT
+	return 3500 * 3;  // Release also preloads the credits track.
+#else
 	//return 800 * 3;  // 内测版
 	return 3500 * 2;  // 原版
+#endif
 }
