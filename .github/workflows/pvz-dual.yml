@@ -1,0 +1,66 @@
+name: PVZ Windows and Linux packages
+
+# Validate packaging on a PR before it is merged; keep manual runs as well.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/pvz-dual.yml'
+      - 'ci/pvz-dual/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Original Windows x86 (VS 2022)
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      EXPECTED_REVISION: ${{ github.sha }}
+    steps:
+      - name: Check out the triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Build with the original project and package its Win32 executable
+        shell: pwsh
+        run: ./ci/pvz-dual/windows/package.ps1 -OutputDir (Join-Path $env:RUNNER_TEMP 'pvz-windows-artifacts')
+      - name: Store the Windows ZIP in this workflow run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/pvz-windows-artifacts/pvz-windows-x86-${{ github.sha }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    name: Native Linux x86-64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      EXPECTED_REVISION: ${{ github.sha }}
+    steps:
+      - name: Check out the same triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Install build prerequisites from the distribution
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential binutils libsdl2-dev zlib1g-dev libpangocairo-1.0-0
+      - name: Build from a separate patched source tree
+        shell: bash
+        run: bash ci/pvz-dual/linux/package.sh "$RUNNER_TEMP/pvz-linux-artifacts"
+      - name: Store the Linux tarball in this workflow run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/pvz-linux-artifacts/pvz-linux-x86_64-${{ github.sha }}.tar.gz
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
